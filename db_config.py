@@ -1,17 +1,14 @@
 import os
-import pymysql
+import sqlite3
 
-DB_CONFIG = {
-    "host": "localhost",
-    "port": 3306,
-    "user": "root",
-    "password": os.getenv("PET_DB_PASSWORD", ""),
-    "database": "pet_adoption",
-    "charset": "utf8mb4"
-}
+DB_PATH = os.path.join(os.path.dirname(__file__), "pet_adoption.db")
+
 
 def get_connection():
-    return pymysql.connect(**DB_CONFIG)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
 
 def init_database():
     pass

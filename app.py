@@ -15,7 +15,7 @@ def query(sql, params=None):
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(sql, params)
+        cursor.execute(sql, params or ())
         rows = cursor.fetchall()
         columns = [desc[0] for desc in cursor.description]
         return pd.DataFrame(rows, columns=columns)
@@ -27,7 +27,7 @@ def execute(sql, params=None):
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(sql, params)
+        cursor.execute(sql, params or ())
         conn.commit()
         return cursor.rowcount
     except Exception:
@@ -77,13 +77,13 @@ elif menu == "宠物信息管理":
 
     pets = query("""
         SELECT pet_id AS 编号,
-               pet_name AS 宠物名称,
-               species AS 种类,
-               breed AS 品种,
-               gender AS 性别,
-               age AS 年龄,
-               health_status AS 健康状况,
-               status AS 状态
+        pet_name AS 宠物名称,
+        species AS 种类,
+        breed AS 品种,
+        gender AS 性别,
+        age AS 年龄,
+        health_status AS 健康状况,
+        status AS 状态
         FROM pet
         ORDER BY pet_id
     """)
@@ -110,8 +110,8 @@ elif menu == "宠物信息管理":
                     execute("""
                         INSERT INTO pet
                         (pet_name, species, breed, gender, age,
-                         health_status, status)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        health_status, status)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                     """, (
                         pet_name, species, breed, gender, age,
                         health_status, status
@@ -131,7 +131,7 @@ elif menu == "宠物信息管理":
 
         if st.button("更新状态"):
             execute(
-                "UPDATE pet SET status=%s WHERE pet_id=%s",
+                "UPDATE pet SET status=? WHERE pet_id=?",
                 (new_status, pet_id)
             )
             st.success("状态更新成功")
@@ -147,7 +147,7 @@ elif menu == "宠物信息管理":
 
         if st.button("确认删除"):
             execute(
-                "DELETE FROM pet WHERE pet_id=%s",
+                "DELETE FROM pet WHERE pet_id=?",
                 (delete_id,)
             )
             st.success("删除成功")
@@ -158,11 +158,11 @@ elif menu == "领养人管理":
 
     adopters = query("""
         SELECT adopter_id AS 编号,
-               name AS 姓名,
-               phone AS 电话,
-               address AS 地址,
-               occupation AS 职业,
-               reason AS 领养理由
+        name AS 姓名,
+        phone AS 电话,
+        address AS 地址,
+        occupation AS 职业,
+        reason AS 领养理由
         FROM adopter
         ORDER BY adopter_id
     """)
@@ -183,7 +183,7 @@ elif menu == "领养人管理":
                     execute("""
                         INSERT INTO adopter
                         (name, phone, address, occupation, reason)
-                        VALUES (%s, %s, %s, %s, %s)
+                        VALUES (?, ?, ?, ?, ?)
                     """, (
                         name, phone, address, occupation, reason
                     ))
@@ -197,7 +197,7 @@ elif menu == "领养人管理":
 
         if st.button("确认删除"):
             execute(
-                "DELETE FROM adopter WHERE adopter_id=%s",
+                "DELETE FROM adopter WHERE adopter_id=?",
                 (delete_adopter_id,)
             )
             st.success("删除成功")
@@ -208,12 +208,12 @@ elif menu == "领养申请审核":
 
     applications = query("""
         SELECT a.application_id AS 申请编号,
-               p.pet_name AS 宠物名称,
-               ad.name AS 领养人,
-               a.apply_time AS 申请时间,
-               a.status AS 审核状态,
-               a.audit_opinion AS 审核意见,
-               a.audit_time AS 审核时间
+        p.pet_name AS 宠物名称,
+        ad.name AS 领养人,
+        a.apply_time AS 申请时间,
+        a.status AS 审核状态,
+        a.audit_opinion AS 审核意见,
+        a.audit_time AS 审核时间
         FROM application a
         JOIN pet p ON a.pet_id = p.pet_id
         JOIN adopter ad ON a.adopter_id = ad.adopter_id
@@ -253,11 +253,11 @@ elif menu == "领养申请审核":
                     execute("""
                         INSERT INTO application
                         (pet_id, adopter_id, apply_time, status)
-                        VALUES (%s, %s, NOW(), '待审核')
+                        VALUES (?, ?, datetime('now'), '待审核')
                     """, (pet_option, adopter_option))
 
                     execute(
-                        "UPDATE pet SET status='审核中' WHERE pet_id=%s",
+                        "UPDATE pet SET status='审核中' WHERE pet_id=?",
                         (pet_option,)
                     )
                     st.success("申请提交成功")
@@ -275,10 +275,10 @@ elif menu == "领养申请审核":
         if st.button("提交审核"):
             execute("""
                 UPDATE application
-                SET status=%s,
-                    audit_opinion=%s,
-                    audit_time=NOW()
-                WHERE application_id=%s
+                SET status=?,
+                audit_opinion=?,
+                audit_time=datetime('now')
+                WHERE application_id=?
             """, (
                 audit_result, audit_opinion, application_id
             ))
@@ -290,7 +290,7 @@ elif menu == "领养申请审核":
                     WHERE pet_id = (
                         SELECT pet_id
                         FROM application
-                        WHERE application_id=%s
+                        WHERE application_id=?
                     )
                 """, (application_id,))
             else:
@@ -300,7 +300,7 @@ elif menu == "领养申请审核":
                     WHERE pet_id = (
                         SELECT pet_id
                         FROM application
-                        WHERE application_id=%s
+                        WHERE application_id=?
                     )
                 """, (application_id,))
 
@@ -312,13 +312,13 @@ elif menu == "回访记录管理":
 
     visits = query("""
         SELECT v.visit_id AS 回访编号,
-               v.application_id AS 申请编号,
-               p.pet_name AS 宠物名称,
-               ad.name AS 领养人,
-               v.visit_time AS 回访时间,
-               v.living_status AS 生活状态,
-               v.feedback AS 领养人反馈,
-               v.remark AS 备注
+        v.application_id AS 申请编号,
+        p.pet_name AS 宠物名称,
+        ad.name AS 领养人,
+        v.visit_time AS 回访时间,
+        v.living_status AS 生活状态,
+        v.feedback AS 领养人反馈,
+        v.remark AS 备注
         FROM visit v
         JOIN application a ON v.application_id = a.application_id
         JOIN pet p ON a.pet_id = p.pet_id
@@ -351,8 +351,8 @@ elif menu == "回访记录管理":
                     execute("""
                         INSERT INTO visit
                         (application_id, visit_time,
-                         living_status, feedback, remark)
-                        VALUES (%s, %s, %s, %s, %s)
+                        living_status, feedback, remark)
+                        VALUES (?, ?, ?, ?, ?)
                     """, (
                         application_id,
                         str(visit_time),
